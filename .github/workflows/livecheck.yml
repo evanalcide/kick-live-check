@@ -1,0 +1,30 @@
+name: kick-live-check
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # UTC; GitHub may start it a few minutes late
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Send a test push"
+        type: boolean
+        default: false
+concurrency: livecheck
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+      - run: python3 livecheck.py ${{ inputs.test && '--test' || '' }}
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}
